@@ -1,0 +1,21 @@
+services:
+  - type: web
+    name: company-intel-agent
+    runtime: docker
+    plan: free
+    region: singapore
+    # Does not touch the database, so a database hiccup does not make Render restart the app.
+    healthCheckPath: /api/info
+    envVars:
+      - key: DATABASE_URL
+        sync: false
+      - key: DATABASE_SSL
+        value: no-verify
+      - key: GOOGLE_SHEET_ID
+        sync: false
+      - key: GOOGLE_SERVICE_ACCOUNT_JSON
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: RUN_TOKEN
+        generateValue: true

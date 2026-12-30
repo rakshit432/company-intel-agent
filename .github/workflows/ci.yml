@@ -1,0 +1,45 @@
+name: CI
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: company_intel_test
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U postgres" --health-interval 3s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npx playwright install --with-deps --only-shell chromium
+      - run: npm test
+
+  image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t app .
+      - name: Chromium starts inside the image with 512 MB
+        run: |
+          docker run --rm --memory 512m app node -e "
+            import('playwright').then(async ({ chromium }) => {
+              const b = await chromium.launch({ args: ['--disable-dev-shm-usage'] });
+              console.log('chromium', b.version());
+              await b.close();
+            }).catch((e) => { console.error(e); process.exit(1); })"

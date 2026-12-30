@@ -30,7 +30,7 @@ export class Runner {
     const id = await this.store.startRun(trigger);
     if (id === null) {
       // The current run read the sheet before this request, so look once more when it ends.
-      if (trigger !== 'schedule') this.runAgain = true;
+      if (trigger !== 'schedule' && this.current) this.runAgain = true;
       return null;
     }
     const done = this.execute(id, force).finally(() => {

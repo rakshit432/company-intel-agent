@@ -40,7 +40,7 @@ let store: Store;
 let collected: string[];
 let judged: string[];
 let signalsFor: (name: string) => Signal[];
-let judgeFor: (name: string) => Verdict;
+let judgeFor: (name: string) => Verdict | Promise<Verdict>;
 
 const collector: Collector = {
   async collect(company, known, save) {
@@ -178,15 +178,21 @@ describe('Runner', () => {
   it('looks at the sheet again when asked during a run', async () => {
     const sheet = new FakeSheet([header(), ['Acme', 'acme.com']]);
     const runner = makeRunner(sheet);
-    judgeFor = (name) => {
-      if (name === 'Acme') sheet.values.push(['Late', 'late.com']);
+    // Hold the first run open until the second request has been made.
+    let release = () => {};
+    const held = new Promise<void>((resolve) => (release = resolve));
+    judgeFor = async () => {
+      await held;
       return verdict;
     };
     await runner.start('manual');
+    await expect.poll(() => judged).toEqual(['Acme']);
+    sheet.values.push(['Late', 'late.com']);
     expect(await runner.start('manual')).toBeNull();
+    release();
     await runner.idle();
-    await expect.poll(() => judged).toEqual(['Acme', 'Late']);
-    await runner.idle();
+    await expect.poll(async () => (await store.recentRuns()).map((r) => r.status)).toEqual(['completed', 'completed']);
+    expect(judged).toEqual(['Acme', 'Late']);
   });
 
   it('re-judges after the refresh window, or when forced', async () => {

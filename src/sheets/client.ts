@@ -39,7 +39,7 @@ export class GoogleCompanySheet implements CompanySheet {
 
   constructor(
     private readonly sheetId: string,
-    private readonly tab: string,
+    private readonly tab: string | undefined,
     private readonly getToken: () => Promise<string>,
     private readonly request: typeof fetchWithTimeout = fetchWithTimeout,
   ) {}
@@ -91,6 +91,7 @@ export class GoogleCompanySheet implements CompanySheet {
   }
 
   private range(a1: string): string {
+    if (!this.tab) return a1;
     return `'${this.tab.replace(/'/g, "''")}'!${a1}`;
   }
 

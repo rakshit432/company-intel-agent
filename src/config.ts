@@ -15,7 +15,8 @@ const schema = z.object({
   DATABASE_SSL: z.enum(['off', 'verify', 'no-verify']).default('off'),
 
   GOOGLE_SHEET_ID: z.string().min(1),
-  GOOGLE_SHEET_TAB: z.string().default('Companies'),
+  // Empty means the first tab.
+  GOOGLE_SHEET_TAB: optional,
   GOOGLE_SERVICE_ACCOUNT_JSON: z.string().min(1),
 
   GEMINI_API_KEY: z.string().min(1),

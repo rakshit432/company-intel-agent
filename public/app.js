@@ -13,7 +13,7 @@ const CRITERIA = {
 const SOURCES = {
   website: 'Website (browser)',
   careers: 'Careers page (browser)',
-  news: 'News headlines',
+  news: 'Hacker News',
   github: 'GitHub',
   huggingface: 'Hugging Face',
 };

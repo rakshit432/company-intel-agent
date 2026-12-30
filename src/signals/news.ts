@@ -1,43 +1,61 @@
-import { XMLParser } from 'fast-xml-parser';
-import { fetchWithTimeout, USER_AGENT } from '../net.js';
+import { fetchWithTimeout } from '../net.js';
 import type { Signal } from '../types.js';
 import { toFacts } from './extract.js';
 
-interface Item {
+interface Story {
+  objectID: string;
   title: string;
-  link: string;
-  pubDate: string;
-  source?: string | { '#text': string };
+  url: string | null;
+  points: number;
+  created_at: string;
 }
 
-export function parseNews(xml: string, name: string): { text: string; url: string }[] {
-  const parsed = new XMLParser({ isArray: (tag) => tag === 'item', parseTagValue: false }).parse(xml);
-  const items: Item[] = parsed?.rss?.channel?.item ?? [];
-  const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  // The search also matches article bodies. Requiring the name in the headline cuts most of the noise.
-  const mentions = new RegExp(`(^|[^\\p{L}\\p{N}])${escaped}($|[^\\p{L}\\p{N}])`, 'iu');
-  return items
-    .filter((i) => i.title && mentions.test(i.title))
-    .map((i) => ({ ...i, time: Date.parse(i.pubDate) || 0 }))
-    .sort((a, b) => b.time - a.time)
-    .slice(0, 8)
-    .map((i) => ({
-      text: `${i.time ? new Date(i.time).toISOString().slice(0, 10) : 'undated'}: ${i.title}`,
-      url: i.link,
-    }));
-}
+const YEAR_SECONDS = 365 * 86_400;
 
-export async function collectNews(name: string, request = fetchWithTimeout): Promise<Signal> {
-  const query = encodeURIComponent(`"${name}" when:1y`);
-  const res = await request(`https://news.google.com/rss/search?q=${query}&hl=en-US&gl=US&ceid=US:en`, {
-    headers: { 'user-agent': USER_AGENT },
+/**
+ * Stories about the company on Hacker News, through its open search API. Google News would cover
+ * more, but its robots.txt disallows automated reading of the feed.
+ */
+export async function collectNews(
+  company: { name: string; domain: string | null },
+  request = fetchWithTimeout,
+): Promise<Signal> {
+  const query = new URLSearchParams({
+    query: `"${company.name.replace(/"/g, '')}"`,
+    tags: 'story',
+    restrictSearchableAttributes: 'title',
+    numericFilters: `created_at_i>${Math.floor(Date.now() / 1000) - YEAR_SECONDS}`,
+    hitsPerPage: '30',
   });
-  if (!res.ok) throw new Error(`Google News answered HTTP ${res.status}`);
-  const facts = toFacts('news', parseNews(await res.text(), name));
+  const res = await request(`https://hn.algolia.com/api/v1/search_by_date?${query}`);
+  if (!res.ok) throw new Error(`Hacker News search answered HTTP ${res.status}`);
+  const { hits } = (await res.json()) as { hits: Story[] };
+
+  const escaped = company.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const mentions = new RegExp(`(^|[^\\p{L}\\p{N}])${escaped}($|[^\\p{L}\\p{N}])`, 'iu');
+  const stories = hits
+    .filter((h) => mentions.test(h.title) && !isOwnPage(h.url, company.domain))
+    // Points separate stories people cared about from drive-by submissions.
+    .sort((a, b) => b.points - a.points)
+    .slice(0, 8);
+  const facts = toFacts(
+    'news',
+    stories.map((h) => ({
+      text: `${h.created_at.slice(0, 10)}: ${h.title}${h.url ? ` (${new URL(h.url).hostname})` : ''}, ${h.points} points`,
+      url: h.url ?? `https://news.ycombinator.com/item?id=${h.objectID}`,
+    })),
+  );
   return {
     kind: 'news',
     status: facts.length > 0 ? 'ok' : 'empty',
     facts,
-    note: facts.length > 0 ? 'matched by name only, may be about a different company' : 'no headlines in the past year',
+    note: facts.length > 0 ? 'matched by name only, may be about a different company' : 'no stories in the past year',
   };
+}
+
+/** The company's own blog post is not independent evidence, even if somebody shared it. */
+function isOwnPage(url: string | null, domain: string | null): boolean {
+  if (!url || !domain) return false;
+  const host = new URL(url).hostname;
+  return host === domain || host.endsWith(`.${domain}`);
 }

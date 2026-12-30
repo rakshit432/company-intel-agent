@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { careersLink, findHandle, roleTitles, type PageContent } from '../src/signals/extract.js';
 import { collectGitHub } from '../src/signals/github.js';
 import { collectHuggingFace } from '../src/signals/huggingface.js';
-import { parseNews } from '../src/signals/news.js';
+import { collectNews } from '../src/signals/news.js';
 
 const page = (over: Partial<PageContent>): PageContent => ({
   url: 'https://acme.com/', title: '', description: '', blocks: [], links: [], hasPasswordField: false, ...over,
@@ -26,11 +26,16 @@ it('keeps role titles and drops sentences', () => {
   expect(titles).toEqual(['Senior ML Engineer']);
 });
 
-it('keeps only headlines that name the company, newest first', () => {
-  const item = (title: string, date: string) => `<item><title>${title}</title><link>https://n/${date}</link><pubDate>${date}</pubDate></item>`;
-  const xml = `<rss><channel>${item('Acme raises $5M', '2026-01-02')}${item('Acmeville votes', '2026-03-01')}${item('Why ACME won', '2026-05-01')}</channel></rss>`;
-  expect(parseNews(xml, 'Acme').map((f) => f.text)).toEqual(['2026-05-01: Why ACME won', '2026-01-02: Acme raises $5M']);
-  expect(parseNews('<rss><channel></channel></rss>', 'Acme')).toEqual([]);
+it('keeps stories that name the company and are not its own posts, most discussed first', async () => {
+  const hit = (title: string, url: string | null, points: number) => ({ objectID: '1', title, url, points, created_at: '2026-05-01T00:00:00Z' });
+  const hits = [
+    hit('Acme raises $5M', 'https://press.example/a', 3),
+    hit('Acmeville votes', 'https://press.example/b', 99),
+    hit('Why ACME won', null, 50),
+    hit('Introducing Acme 2', 'https://blog.acme.com/2', 200),
+  ];
+  const s = await collectNews({ name: 'Acme', domain: 'acme.com' }, async () => Response.json({ hits }));
+  expect(s.facts.map((f) => f.text)).toEqual(['2026-05-01: Why ACME won, 50 points', '2026-05-01: Acme raises $5M (press.example), 3 points']);
 });
 
 const api = (routes: Record<string, unknown>) => async (url: string) => {

@@ -33,7 +33,7 @@ export class SignalCollector implements Collector {
     const domain = company.website ? new URL(company.website).hostname.replace(/^www\./, '') : null;
     const guess = domain?.split('.')[0] ?? null;
     const tasks: [SignalKind, () => Promise<Signal>][] = [
-      ['news', () => collectNews(company.name)],
+      ['news', () => collectNews({ name: company.name, domain })],
       ['github', () => collectGitHub({ linked: linkedAccount(website, 'github.com'), guess, domain, token: this.githubToken })],
       ['huggingface', () => collectHuggingFace({ linked: linkedAccount(website, 'huggingface.co'), guess })],
     ];

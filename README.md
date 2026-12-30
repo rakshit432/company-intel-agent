@@ -16,7 +16,9 @@ The model scores four things from 0 to 2:
 | Data need | Trains, fine-tunes or systematically evaluates its own models | No sign of it |
 | Domain depth | Right answers need real experts (medicine, law, finance, science, code) | Generic tasks |
 | Active investment | Recent ML hiring, model releases, AI funding | Nothing recent |
-| Ability to buy | Evidence of scale, funding or enterprise customers | No evidence, or it sells training data itself |
+| Ability to buy | Evidence of scale, funding or enterprise customers | No evidence |
+
+An AI lab that hires annotators or publishes its own datasets is a customer, not a competitor: those are signs of need. Only a company that sells training data, labeling or evaluation to others counts as a competitor.
 
 - **Strong fit** needs data need at 2/2 and at least 6/8 overall.
 - **Possible fit** means there is a reason to talk, with an open question.
@@ -53,7 +55,7 @@ flowchart LR
 
 The browser is needed because many sites, and most job boards, render with JavaScript, so a plain request gets an empty page. It obeys `robots.txt`, and stops at logins and bot checks. The signal is then saved as `blocked`.
 
-GitHub and Hugging Face accounts are taken from links on the company's site. If there is no link, the name is guessed from the domain. A guessed GitHub account is ignored unless its profile links back to the company. A guessed Hugging Face account is marked as unconfirmed.
+GitHub and Hugging Face accounts are taken from links on the company's site. If there is no link, the name is guessed from the domain. A guessed GitHub account is ignored unless its profile links back to the company. On Hugging Face, the only other name tried is the company's own GitHub name, and that is noted on the signal.
 
 ### Keeping the verdict grounded
 
@@ -70,7 +72,7 @@ Each collected fact has an id, and the model must cite ids with word-for-word qu
 |---|---|
 | A source is down or blocked | Saved on that signal. The verdict uses the rest, with lower confidence |
 | Everything fails for one company | It is retried later (5 min, 15 min, 1 h, 6 h, 24 h). Other companies carry on |
-| LLM rate limit or outage | Tries the next model, then the next provider: Gemini, Groq, OpenRouter. If all are used up, signals are still collected and reused on the retry |
+| LLM rate limit or outage | Tries the next model, then the next provider: Gemini, Groq, OpenRouter. A model that failed rests for 10 minutes. If all are used up, signals are still collected and reused on the retry |
 | Run starts during another run | A unique index in Postgres allows only one. The current run checks the sheet again when it ends |
 | The server dies mid-run | Its heartbeat stops, and the next run takes over |
 | Rerun with nothing new | Companies are keyed by domain and saved with upserts, so nothing is duplicated, and only changed cells are written |

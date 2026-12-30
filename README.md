@@ -37,7 +37,7 @@ flowchart LR
   Runner --> APIs[Hacker News, GitHub,<br>Hugging Face APIs]
   Browser --> DB[(Postgres)]
   APIs --> DB
-  DB --> LLM[Gemini] --> Checks[Evidence checks] --> DB
+  DB --> LLM[Gemini, Groq or<br>OpenRouter] --> Checks[Evidence checks] --> DB
   DB -->|changed cells only| Sheet
 ```
 
@@ -70,7 +70,7 @@ Each collected fact has an id, and the model must cite ids with word-for-word qu
 |---|---|
 | A source is down or blocked | Saved on that signal. The verdict uses the rest, with lower confidence |
 | Everything fails for one company | It is retried later (5 min, 15 min, 1 h, 6 h, 24 h). Other companies carry on |
-| Gemini rate limit | Tries the next model, since each has its own quota. If all are used up, signals are still collected and reused on the retry |
+| LLM rate limit or outage | Tries the next model, then the next provider: Gemini, Groq, OpenRouter. If all are used up, signals are still collected and reused on the retry |
 | Run starts during another run | A unique index in Postgres allows only one. The current run checks the sheet again when it ends |
 | The server dies mid-run | Its heartbeat stops, and the next run takes over |
 | Rerun with nothing new | Companies are keyed by domain and saved with upserts, so nothing is duplicated, and only changed cells are written |
@@ -92,7 +92,7 @@ The sheet is open to anyone with the link, so its contents are treated as untrus
 
 **1. Google Sheet.** Make a sheet with `Company` and `Website` in the first row. The other columns are added for you. In Google Cloud, enable the Google Sheets API, create a service account, and download a JSON key. Share the sheet with the service account's email as an editor.
 
-**2. Keys.** Get a free Gemini key from [AI Studio](https://aistudio.google.com/apikey). Copy `.env.example` to `.env` and fill it in. `RUN_TOKEN` can be any random string of 16 characters or more.
+**2. Keys.** Get at least one free LLM key: [Gemini](https://aistudio.google.com/apikey), [Groq](https://console.groq.com/keys) or [OpenRouter](https://openrouter.ai/keys). More keys mean more fallbacks. Copy `.env.example` to `.env` and fill it in. `RUN_TOKEN` can be any random string of 16 characters or more.
 
 **3. Run it.** With Docker, Postgres included:
 
@@ -125,7 +125,7 @@ Tables are created on start. Open http://localhost:3000.
 - **Playwright** over Puppeteer for its request interception and separate contexts per site. The image has only the headless shell, to stay small.
 - **Postgres on Supabase.** Upserts, a unique index as the run lock, and JSON columns for facts. Render's own free Postgres is deleted after 30 days.
 - **Plain SQL** over an ORM. There are four tables, and the upserts and the lock are easier to read as SQL.
-- **Gemini Flash.** Free without a card, and it can return JSON that follows a schema.
+- **Gemini Flash first, then Groq and OpenRouter.** Free tiers are small, so one provider's daily limit should not stop the pipeline. All three have free models and can return JSON that follows a schema. The model that made each verdict is saved with it.
 - **Service account** for the sheet. The server signs in as itself, with access to the sheets shared with it and nothing else.
 - **Render** runs the Dockerfile for free. The catch is that it sleeps after 15 idle minutes, which is why GitHub Actions starts the pipeline as well as the internal cron.
 - **No agent framework.** The steps are always the same, so a loop is easier to test and debug than a graph.

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { careersLink, findHandle, roleTitles, type PageContent } from '../src/signals/extract.js';
+import { careersFacts, careersLink, findHandle, roleTitles, type PageContent } from '../src/signals/extract.js';
 import { collectGitHub } from '../src/signals/github.js';
 import { collectHuggingFace } from '../src/signals/huggingface.js';
 import { collectNews } from '../src/signals/news.js';
@@ -24,6 +24,12 @@ describe('links', () => {
 it('keeps role titles and drops sentences', () => {
   const titles = roleTitles(page({ blocks: ['Senior ML Engineer', 'senior ml engineer', 'Our engineers love hard problems.', 'Berlin office'] }));
   expect(titles).toEqual(['Senior ML Engineer']);
+});
+
+it('counts a role listed twice once, and leaves sales roles out of the AI count', () => {
+  const titles = roleTitles(page({ blocks: ['ML Engineer Delhi Full Time', 'ML Engineer', 'Sales Specialist, Document AI', 'Data Scientist, Evaluations'] }));
+  expect(titles).toEqual(['ML Engineer', 'Sales Specialist, Document AI', 'Data Scientist, Evaluations']);
+  expect(careersFacts(titles, 'u')[0]?.text).toContain('3 role titles, 2 of them');
 });
 
 it('keeps stories that name the company and are not its own posts, most discussed first', async () => {
@@ -61,8 +67,9 @@ describe('collectGitHub', () => {
   });
 });
 
-it('marks a guessed Hugging Face account as unconfirmed', async () => {
+it('tries the GitHub name on Hugging Face, and says so', async () => {
   const request = api({ '/api/models': [{ id: 'acme/m', downloads: 5 }] });
-  expect((await collectHuggingFace({ linked: null, guess: 'acme' }, request)).note).toContain('not confirmed');
-  expect((await collectHuggingFace({ linked: 'acme', guess: null }, request)).note).toBeUndefined();
+  expect((await collectHuggingFace({ linked: null, githubHandle: 'acme' }, request)).note).toContain('not linked');
+  expect((await collectHuggingFace({ linked: 'acme', githubHandle: null }, request)).note).toBeUndefined();
+  expect((await collectHuggingFace({ linked: null, githubHandle: null }, request)).status).toBe('empty');
 });

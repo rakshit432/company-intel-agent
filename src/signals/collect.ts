@@ -35,7 +35,10 @@ export class SignalCollector implements Collector {
     const tasks: [SignalKind, () => Promise<Signal>][] = [
       ['news', () => collectNews({ name: company.name, domain })],
       ['github', () => collectGitHub({ linked: linkedAccount(website, 'github.com'), guess, domain, token: this.githubToken })],
-      ['huggingface', () => collectHuggingFace({ linked: linkedAccount(website, 'huggingface.co'), guess })],
+      ['huggingface', () => collectHuggingFace({
+        linked: linkedAccount(website, 'huggingface.co'),
+        githubHandle: linkedAccount(website, 'github.com'),
+      })],
     ];
     const results = await Promise.all(
       tasks

@@ -15,6 +15,9 @@ const RELEVANT =
 const AI_ROLE =
   /\b(ai|ml|llm|nlp|machine learning|deep learning|research (scientist|engineer|lead)|applied scientist|data scientist|computer vision|annotat\w*|evals?|evaluation|post-?training|pre-?training|reinforcement|rlhf|human data|data (labeling|labelling|quality|operations))\b/i;
 
+// "Sales Specialist, Document AI" is not a sign of model work.
+const SALES_ROLE = /\b(sales|account (executive|manager)|marketing|recruiter|partnerships?|business development)\b/i;
+
 const ROLE_TITLE =
   /\b(engineer|scientist|researcher|analyst|manager|designer|director|developer|specialist|annotator|linguist|counsel|recruiter|architect|intern|executive|head of|lead|officer|associate|consultant|representative)\b/i;
 
@@ -109,12 +112,18 @@ export function roleTitles(page: PageContent): string[] {
     if (text.length < 6 || text.length > 110 || !ROLE_TITLE.test(text) || /[.!?]$/.test(text)) continue;
     if (!seen.has(text.toLowerCase())) seen.set(text.toLowerCase(), text);
   }
-  return [...seen.values()];
+  // Job boards often show a title twice, once with its location and contract type appended.
+  const kept: string[] = [];
+  for (const title of [...seen.values()].sort((a, b) => a.length - b.length)) {
+    if (!kept.some((k) => title.toLowerCase().startsWith(k.toLowerCase()))) kept.push(title);
+  }
+  return [...seen.values()].filter((t) => kept.includes(t));
 }
 
 export function careersFacts(titles: string[], url: string): Fact[] {
-  const aiRoles = titles.filter((t) => AI_ROLE.test(t));
-  const others = titles.filter((t) => !AI_ROLE.test(t));
+  const isAiRole = (t: string) => AI_ROLE.test(t) && !SALES_ROLE.test(t);
+  const aiRoles = titles.filter(isAiRole);
+  const others = titles.filter((t) => !isAiRole(t));
   const items = [
     { text: `Careers page lists ${titles.length} role titles, ${aiRoles.length} of them in AI, ML or data work`, url },
     ...aiRoles.slice(0, 12).map((t) => ({ text: `Open role: ${t}`, url })),

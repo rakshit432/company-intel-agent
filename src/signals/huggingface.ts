@@ -11,12 +11,16 @@ interface Entry {
 
 const LIMIT = 50;
 
-/** Publishing models or datasets is the most direct public sign that a company trains its own. */
+/**
+ * Publishing models or datasets is the most direct public sign that a company trains its own.
+ * Without a link on the site, the only name worth trying is the one it already uses on GitHub:
+ * guessing from the domain found somebody else's account.
+ */
 export async function collectHuggingFace(
-  opts: { linked: string | null; guess: string | null },
+  opts: { linked: string | null; githubHandle: string | null },
   request = fetchWithTimeout,
 ): Promise<Signal> {
-  const handle = opts.linked ?? opts.guess;
+  const handle = opts.linked ?? opts.githubHandle;
   if (!handle) return { kind: 'huggingface', status: 'empty', facts: [], note: 'no Hugging Face account known' };
   const list = async (type: 'models' | 'datasets'): Promise<Entry[]> => {
     const query = new URLSearchParams({ author: handle, sort: 'downloads', direction: '-1', limit: String(LIMIT) });
@@ -37,7 +41,7 @@ export async function collectHuggingFace(
   return {
     kind: 'huggingface',
     status: 'ok',
-    note: opts.linked ? undefined : `account "${handle}" was guessed from the domain, not confirmed`,
+    note: opts.linked ? undefined : `found through its GitHub name "${handle}", not linked from the site`,
     facts: toFacts('huggingface', [
       {
         text: `Hugging Face account ${handle} publishes ${count(models.length)} models and ${count(datasets.length)} datasets`,

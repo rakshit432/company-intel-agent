@@ -154,6 +154,17 @@ async function refreshDetail() {
   drawDetail(detail);
 }
 
+/** Says what the last run actually did, so a run that found nothing doesn't look broken. */
+function runSummary(run) {
+  if (!run) return '';
+  const when = `Last checked ${time(run.started_at)}`;
+  if (run.status === 'failed') return `${when}. It failed: ${run.error}`;
+  if (run.status === 'abandoned') return `${when}. It stopped before finishing.`;
+  const judged = run.judged > 0 ? `judged ${run.judged}` : 'nothing new to judge';
+  const retrying = run.retrying > 0 ? `, ${run.retrying} to retry` : '';
+  return `${when}: ${run.rows_seen} rows in the sheet, ${judged}${retrying}`;
+}
+
 let timer;
 async function refresh() {
   clearTimeout(timer);
@@ -166,7 +177,7 @@ async function refresh() {
     drawList();
     drawRuns(runs);
     await refreshDetail();
-    $('message').textContent = running ? 'Checking the sheet now' : runs[0] ? `Last checked ${time(runs[0].started_at)}${runs[0].status === 'failed' ? `. It failed: ${runs[0].error}` : ''}` : '';
+    $('message').textContent = running ? 'Checking the sheet now' : runSummary(runs[0]);
   } catch (err) {
     $('message').textContent = `Could not load: ${err.message}. Trying again shortly.`;
   }

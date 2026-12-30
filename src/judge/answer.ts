@@ -30,31 +30,32 @@ export const answerSchema = z.object({
 
 export type Answer = z.infer<typeof answerSchema>;
 
-const string = { type: 'STRING' };
-const list = (items: object) => ({ type: 'ARRAY', items });
+const string = { type: 'string' };
+const list = (items: object) => ({ type: 'array', items });
 const object = (properties: Record<string, object>) => ({
-  type: 'OBJECT',
+  type: 'object',
   properties,
   required: Object.keys(properties),
-  // Scores and evidence come before the call, so the model argues first and decides second.
-  propertyOrdering: Object.keys(properties),
 });
 
-/** The same shape in Gemini's schema dialect. */
-export const geminiSchema = object({
+/**
+ * The same shape as JSON Schema, for Gemini. It fills keys in this order, so the scores and
+ * evidence come before the call: the model argues first and decides second.
+ */
+export const jsonSchema = object({
   criteria: list(
     object({
-      criterion: { type: 'STRING', enum: [...CRITERIA] },
+      criterion: { type: 'string', enum: [...CRITERIA] },
       evidence: list(string),
       reasoning: string,
-      score: { type: 'INTEGER' },
+      score: { type: 'integer' },
     }),
   ),
   evidence: list(
-    object({ fact_id: string, quote: string, why: string, direction: { type: 'STRING', enum: ['for', 'against'] } }),
+    object({ fact_id: string, quote: string, why: string, direction: { type: 'string', enum: ['for', 'against'] } }),
   ),
   reasoning: string,
-  fit: { type: 'STRING', enum: ['strong_fit', 'possible_fit', 'not_fit', 'insufficient_evidence'] },
-  confidence: { type: 'NUMBER' },
+  fit: { type: 'string', enum: ['strong_fit', 'possible_fit', 'not_fit', 'insufficient_evidence'] },
+  confidence: { type: 'number' },
   follow_up_question: string,
 });

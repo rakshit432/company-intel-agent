@@ -1,6 +1,6 @@
 import { fetchWithTimeout, sleep } from '../net.js';
 import type { Company, Signal, Verdict } from '../types.js';
-import { answerSchema, geminiSchema } from './answer.js';
+import { answerSchema, jsonSchema } from './answer.js';
 import { ground } from './ground.js';
 import { buildInput, INSTRUCTIONS } from './prompt.js';
 
@@ -60,7 +60,8 @@ export class GeminiJudge implements Judge {
         body: JSON.stringify({
           systemInstruction: { parts: [{ text: INSTRUCTIONS }] },
           contents: [{ role: 'user', parts: [{ text: input }] }],
-          generationConfig: { responseMimeType: 'application/json', responseSchema: geminiSchema },
+          // The enum name is right: the live API rejects "application/json" in this field.
+          generationConfig: { responseFormat: { text: { mimeType: 'APPLICATION_JSON', schema: jsonSchema } } },
         }),
       },
       60_000,

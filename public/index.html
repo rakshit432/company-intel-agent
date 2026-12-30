@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Company intelligence agent</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;700&display=swap">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <header class="top">
+    <div>
+      <h1>Would they buy from LH2?</h1>
+      <p>Each company in the sheet is checked against its public footprint and judged as a possible buyer of
+        LH2 AI Labs' training data and evaluations.</p>
+    </div>
+    <div class="actions">
+      <a class="button quiet" id="sheet" target="_blank" rel="noopener">Add a company in the sheet</a>
+      <button class="button" id="run">Check the sheet now</button>
+      <p id="message" role="status"></p>
+    </div>
+  </header>
+  <main>
+    <section class="list" aria-label="Companies">
+      <ul id="companies"></ul>
+      <details class="runs">
+        <summary>Recent runs</summary>
+        <div class="scroll"><table>
+          <thead><tr><th>Started</th><th>Trigger</th><th>Result</th><th>Rows</th><th>Judged</th><th>Retrying</th></tr></thead>
+          <tbody id="runs"></tbody>
+        </table></div>
+      </details>
+    </section>
+    <article id="detail" class="detail" aria-live="polite"></article>
+  </main>
+  <script src="/app.js" type="module"></script>
+</body>
+</html>

@@ -17,6 +17,8 @@ const list = (fallback: string) =>
 const schema = z.object({
   PORT: z.coerce.number().default(3000),
   DATABASE_URL: z.string().min(1),
+  // Optional. Keeps the password out of the URL, where symbols like @ and # would need escaping.
+  DATABASE_PASSWORD: optional,
   // Supabase's pooler presents a cert signed by its own CA, hence "no-verify" there.
   DATABASE_SSL: z.enum(['off', 'verify', 'no-verify']).default('off'),
 

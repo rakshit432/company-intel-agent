@@ -9,6 +9,8 @@ services:
     envVars:
       - key: DATABASE_URL
         sync: false
+      - key: DATABASE_PASSWORD
+        sync: false
       - key: DATABASE_SSL
         value: no-verify
       - key: GOOGLE_SHEET_ID

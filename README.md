@@ -112,7 +112,7 @@ Tables are created on start. Open http://localhost:3000.
 
 **Tests** use a real Postgres and a real browser: create a database called `company_intel_test`, then run `npm test`. Set `TEST_DATABASE_URL` if it isn't on localhost.
 
-**Deploying.** On Render, create a Blueprint from this repo and enter the secrets it asks for. For Supabase, use the session pooler connection string, because Render's free plan has no IPv6. Then, in the GitHub repo's Actions settings, add a variable `APP_URL` (no trailing slash) and a secret `RUN_TOKEN` with the value Render generated. The pipeline workflow is skipped until `APP_URL` exists.
+**Deploying.** On Render, create a Blueprint from this repo and enter the secrets it asks for. For Supabase, use the session pooler connection string, because Render's free plan has no IPv6. Put its password in `DATABASE_PASSWORD` rather than in the URL, so symbols don't need escaping. Then, in the GitHub repo's Actions settings, add a variable `APP_URL` (no trailing slash) and a secret `RUN_TOKEN` with the value Render generated. The pipeline workflow is skipped until `APP_URL` exists.
 
 ## GitHub workflows
 

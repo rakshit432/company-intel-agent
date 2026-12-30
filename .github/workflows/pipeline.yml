@@ -1,0 +1,46 @@
+name: Pipeline
+on:
+  schedule:
+    # Off the hour, because GitHub delays or drops jobs when everyone schedules at :00.
+    - cron: '7,37 * * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency: pipeline
+
+jobs:
+  run:
+    # Skipped until the app is deployed and its address is saved as a repository variable.
+    if: vars.APP_URL != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      APP_URL: ${{ vars.APP_URL }}
+      RUN_TOKEN: ${{ secrets.RUN_TOKEN }}
+    steps:
+      - name: Wake the app
+        # The free host sleeps when idle and needs about a minute to come back.
+        run: curl -fsS --retry 12 --retry-delay 10 --retry-all-errors --max-time 90 "$APP_URL/healthz"
+      - name: Start a run
+        id: start
+        run: |
+          body=$(curl -fsS --max-time 60 -X POST "$APP_URL/api/runs" \
+            -H "authorization: Bearer $RUN_TOKEN" -H 'content-type: application/json' \
+            -d '{"source":"github"}')
+          echo "$body"
+          echo "id=$(echo "$body" | jq -er .runId)" >> "$GITHUB_OUTPUT"
+      - name: Wait for the result
+        env:
+          RUN_ID: ${{ steps.start.outputs.id }}
+        run: |
+          for _ in $(seq 120); do
+            # A single failed poll is fine, the next one will tell.
+            run=$(curl -fsS --max-time 30 "$APP_URL/api/runs/$RUN_ID" || echo '{}')
+            status=$(echo "$run" | jq -r '.status // "unknown"')
+            case "$status" in
+              completed) echo "$run" | jq . | tee -a "$GITHUB_STEP_SUMMARY"; exit 0 ;;
+              failed | abandoned) echo "$run" | jq .; exit 1 ;;
+            esac
+            sleep 10
+          done
+          echo "still not finished after 20 minutes"; exit 1

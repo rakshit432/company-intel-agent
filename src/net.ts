@@ -79,3 +79,18 @@ export const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(r
 export async function fetchWithTimeout(url: string, init: RequestInit = {}, ms = 15_000) {
   return fetch(url, { ...init, signal: AbortSignal.timeout(ms) });
 }
+
+export const USER_AGENT =
+  'Mozilla/5.0 (compatible; company-intel-agent/1.0; +https://github.com/rakshit432/company-intel-agent)';
+
+/** fetch for URLs we did not choose ourselves: every redirect hop is checked too. */
+export async function guardedFetch(guard: UrlGuard, url: string, hops = 3): Promise<Response> {
+  await guard.assertPublic(url);
+  const res = await fetchWithTimeout(url, { redirect: 'manual', headers: { 'user-agent': USER_AGENT } });
+  const next = res.headers.get('location');
+  if (res.status >= 300 && res.status < 400 && next) {
+    if (hops === 0) throw new Error('too many redirects');
+    return guardedFetch(guard, new URL(next, url).href, hops - 1);
+  }
+  return res;
+}

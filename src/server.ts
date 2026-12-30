@@ -56,7 +56,7 @@ export function createApp(deps: { store: Store; runner: Pick<Runner, 'start'>; r
     const trusted = hasToken(req, runToken);
     // Anyone may ask for a normal run: it only touches rows that are due, so it cannot burn quota.
     // Re-judging everything can, so that needs the token.
-    if ((force || source === 'github') && !trusted) {
+    if (force && !trusted) {
       return void res.status(401).json({ error: 'this needs a valid bearer token' });
     }
     if (!trusted) {

@@ -107,6 +107,13 @@ describe('FallbackJudge', () => {
     expect(JSON.parse(calls[2]!.init.body)).toMatchObject({ model: 'o:free', provider: { require_parameters: true } });
     await expect(judgeWith([tooMany, tooMany, hidden]).judge(company, signals)).rejects.toBeInstanceOf(QuotaError);
   });
+  it('does not ask an overloaded model again for the next company', async () => {
+    const calls: { url: string; init: any }[] = [];
+    const judge = judgeWith([broken, broken, chat, chat], calls);
+    await judge.judge(company, signals);
+    await judge.judge(company, signals);
+    expect(calls.map((c) => new URL(c.url).host.split('.')[0])).toEqual(['generativelanguage', 'generativelanguage', 'api', 'api']);
+  });
   it('retries a malformed answer', async () => {
     expect((await judgeWith([() => gemini('{oops'), () => gemini()]).judge(company, signals)).model).toBe('gemini/g');
   });

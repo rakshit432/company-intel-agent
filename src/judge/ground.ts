@@ -10,7 +10,7 @@ const squash = (s: string) =>
     .trim()
     .replace(/^["']+|["'.]+$/g, '');
 
-const CAP_BY_SOURCES = [0.2, 0.5, 0.7, 0.9];
+const CAP_BY_SOURCES = [0.2, 0.55, 0.75, 0.9];
 
 /**
  * Checks the model's answer against the facts it was given. The model can only be made more
@@ -66,7 +66,8 @@ export function ground(answer: Answer, signals: Signal[], model: string): Verdic
     lower('insufficient_evidence', 'nothing supports a data need');
   }
 
-  const used = new Set(evidence.map((e) => e.source));
+  // The website and the careers page are both the company talking about itself, so they count once.
+  const used = new Set(evidence.map((e) => (e.source === 'careers' ? 'website' : e.source)));
   let cap = CAP_BY_SOURCES[Math.min(used.size, 3)]!;
   let why = `${used.size} independent source${used.size === 1 ? '' : 's'} cited`;
   const limit = (value: number, reason: string) => {

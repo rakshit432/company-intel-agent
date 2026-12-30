@@ -23,13 +23,13 @@ const answer = (over: Partial<Answer> = {}): Answer => ({
     { fact_id: 'careers-1', quote: 'Research Scientist, Evaluation', why: '', direction: 'for' },
     { fact_id: 'news-1', quote: 'raises $40M', why: '', direction: 'for' },
   ],
-  reasoning: 'because', fit: 'strong_fit', confidence: 0.85, follow_up_question: 'Who labels your data?', ...over,
+  reasoning: 'because', fit: 'strong_fit', confidence: 0.75, follow_up_question: 'Who labels your data?', ...over,
 });
 
 describe('ground', () => {
   it('leaves a well supported answer alone', () => {
     const v = ground(answer(), signals, 'm');
-    expect(v).toMatchObject({ fit: 'strong_fit', confidence: 0.85, adjustments: [] });
+    expect(v).toMatchObject({ fit: 'strong_fit', confidence: 0.75, adjustments: [] });
     expect(v.evidence[0]?.url).toBe('https://x/website-1');
   });
 
@@ -46,7 +46,7 @@ describe('ground', () => {
       'm',
     );
     expect(v.evidence.map((e) => e.factId)).toEqual(['website-1']);
-    expect(v.confidence).toBe(0.5);
+    expect(v.confidence).toBe(0.55);
     expect(v.adjustments).toHaveLength(3);
   });
 
@@ -66,6 +66,11 @@ describe('ground', () => {
     const only: Signal[] = [{ kind: 'website', status: 'blocked', facts: [], note: 'HTTP 403' }, signals[2]!];
     const v = ground(answer({ fit: 'not_fit' }), only, 'm');
     expect(v.confidence).toBe(0.35);
+  });
+
+  it('does not count the website and careers page as two independent sources', () => {
+    const own = answer({ evidence: answer().evidence.slice(0, 2) });
+    expect(ground(own, signals, 'm').confidence).toBe(0.55);
   });
 
   it('never raises the model confidence', () => {

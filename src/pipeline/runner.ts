@@ -56,6 +56,7 @@ export class Runner {
   private async execute(runId: number, force: boolean): Promise<void> {
     const counts: RunCounts = { rowsSeen: 0, judged: 0, retrying: 0, rowsSynced: 0 };
     const beat = setInterval(() => void this.store.heartbeat(runId).catch(() => {}), HEARTBEAT_MS);
+    const synced = new Set<number>();
     let error: string | undefined;
     try {
       const rows = await this.sheet.read();
@@ -72,7 +73,7 @@ export class Runner {
       let quota: string | null = null;
       for (const company of due) {
         await this.store.markWorking(company.id);
-        await this.trySync();
+        await this.trySync(synced);
         try {
           const signals = await this.collect(company, force);
           if (quota) throw new QuotaError(quota);
@@ -87,7 +88,8 @@ export class Runner {
           counts.retrying++;
         }
       }
-      counts.rowsSynced = await this.sync();
+      await this.sync(synced);
+      counts.rowsSynced = synced.size;
     } catch (err) {
       error = err instanceof Error ? err.message : String(err);
       console.error(`run ${runId} failed:`, error);
@@ -117,17 +119,17 @@ export class Runner {
   }
 
   /** Re-reads the sheet right before writing, so sorting or inserting rows mid-run is safe. */
-  private async sync(): Promise<number> {
+  private async sync(synced: Set<number>): Promise<void> {
     const rows: SheetRow[] = await this.sheet.read();
     const states = await this.store.companyStates([...new Set(rows.map((r) => r.key))]);
     const writes = diffRows(rows, states);
     await this.sheet.write(writes);
-    return new Set(writes.map((w) => w.row)).size;
+    for (const w of writes) synced.add(w.row);
   }
 
   /** Progress updates are nice to have. The sync at the end of the run is the one that counts. */
-  private async trySync(): Promise<void> {
-    await this.sync().catch((err) => console.warn('progress sync failed:', err.message));
+  private async trySync(synced: Set<number>): Promise<void> {
+    await this.sync(synced).catch((err) => console.warn('progress sync failed:', err.message));
   }
 }
 

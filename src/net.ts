@@ -76,6 +76,13 @@ export function companyKey(name: string, website: string | null): string {
 
 export const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
+/** One readable line. Node hides the useful part of a network error ("ENOTFOUND") in `cause`. */
+export function errorMessage(err: unknown): string {
+  if (!(err instanceof Error)) return String(err);
+  const code = (err.cause as { code?: string } | undefined)?.code;
+  return `${err.message.split('\n')[0]}${code ? ` (${code})` : ''}`.slice(0, 300);
+}
+
 export async function fetchWithTimeout(url: string, init: RequestInit = {}, ms = 15_000) {
   return fetch(url, { ...init, signal: AbortSignal.timeout(ms) });
 }

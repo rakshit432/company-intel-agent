@@ -1,4 +1,5 @@
 import type { CompanyState } from '../db/store.js';
+import { clip } from '../signals/extract.js';
 import { companyKey, normalizeWebsite } from '../net.js';
 
 export const INPUT_COLUMNS = ['Company', 'Website'] as const;
@@ -74,7 +75,7 @@ export function outputCells(state: CompanyState): Record<OutputColumn, string> {
   const v = state.verdict;
   const status = STATUS_LABEL[state.status];
   return {
-    Status: state.status === 'retrying' && state.lastError ? `${status}: ${state.lastError}` : status,
+    Status: state.status === 'retrying' && state.lastError ? `${status}: ${clip(state.lastError, 120)}` : status,
     Fit: v ? FIT_LABEL[v.fit] : '',
     Confidence: v ? `${Math.round(v.confidence * 100)}%` : '',
     Reasoning: v?.reasoning ?? '',

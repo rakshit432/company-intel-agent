@@ -1,6 +1,6 @@
 import { chromium, type Browser, type Page } from 'playwright';
 import robotsParser from 'robots-parser';
-import { guardedFetch, isPrivateAddress, USER_AGENT, type UrlGuard } from '../net.js';
+import { errorMessage, guardedFetch, isPrivateAddress, USER_AGENT, type UrlGuard } from '../net.js';
 import type { Signal } from '../types.js';
 import {
   blockedReason,
@@ -165,6 +165,5 @@ export class SiteReader {
 }
 
 function failure(kind: 'website' | 'careers', err: unknown): Signal {
-  const message = err instanceof Error ? err.message.split('\n')[0]! : String(err);
-  return { kind, status: err instanceof BlockedError ? 'blocked' : 'error', facts: [], note: message.slice(0, 300) };
+  return { kind, status: err instanceof BlockedError ? 'blocked' : 'error', facts: [], note: errorMessage(err) };
 }

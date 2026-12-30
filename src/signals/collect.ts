@@ -1,3 +1,4 @@
+import { errorMessage } from '../net.js';
 import type { Company, Signal, SignalKind } from '../types.js';
 import type { SiteReader } from './browser.js';
 import { collectGitHub } from './github.js';
@@ -67,8 +68,7 @@ export class SignalCollector implements Collector {
 }
 
 function errorSignal(kind: SignalKind, err: unknown): Signal {
-  const message = err instanceof Error ? err.message.split('\n')[0]! : String(err);
-  return { kind, status: 'error', facts: [], note: message.slice(0, 300) };
+  return { kind, status: 'error', facts: [], note: errorMessage(err) };
 }
 
 function linkedAccount(website: Signal | undefined, host: string): string | null {

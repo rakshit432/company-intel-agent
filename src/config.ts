@@ -31,7 +31,6 @@ const schema = z.object({
   MAX_COMPANIES_PER_RUN: z.coerce.number().int().positive().default(10),
   REFRESH_DAYS: z.coerce.number().positive().default(7),
   SIGNAL_TTL_HOURS: z.coerce.number().positive().default(24),
-  COMPANY_TIMEOUT_MS: z.coerce.number().positive().default(150_000),
 
   // Only for tests and local fixtures. Never set this on a public deployment.
   ALLOW_PRIVATE_HOSTS: flag,

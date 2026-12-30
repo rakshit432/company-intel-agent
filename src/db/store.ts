@@ -66,6 +66,15 @@ export class Store {
     );
   }
 
+  /** Called on shutdown, so the next process does not have to wait for the heartbeat to expire. */
+  async abandonRun(runId: number): Promise<void> {
+    await this.pool.query(
+      `update runs set status = 'abandoned', finished_at = now(), error = 'server shut down'
+       where id = $1 and status = 'running'`,
+      [runId],
+    );
+  }
+
   async upsertCompanies(rows: { key: string; name: string; website: string | null }[]): Promise<void> {
     for (const r of rows) {
       await this.pool.query(
@@ -79,8 +88,8 @@ export class Store {
 
   /** Companies that are in the sheet and need work: new, failed and past their backoff, or stale. */
   async dueCompanies(keys: string[], opts: { refreshDays: number; force: boolean; limit: number }) {
-    const { rows } = await this.pool.query<Company>(
-      `select id, key, name, website from companies
+    const { rows } = await this.pool.query<Company & { attempts: number }>(
+      `select id, key, name, website, attempts from companies
        where key = any($1) and (
          $2 or (
            next_attempt_at <= now()

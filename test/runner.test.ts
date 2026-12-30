@@ -2,7 +2,7 @@ import type pg from 'pg';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createPool, migrate } from '../src/db/pool.js';
 import { Store } from '../src/db/store.js';
-import { QuotaError, type Judge } from '../src/judge/gemini.js';
+import { QuotaError, type Judge } from '../src/judge/judge.js';
 import { Runner } from '../src/pipeline/runner.js';
 import type { CompanySheet } from '../src/sheets/client.js';
 import { ALL_COLUMNS, parseRows, type CellWrite } from '../src/sheets/columns.js';

@@ -8,6 +8,12 @@ const flag = z
 // An empty value in a .env file or a hosting dashboard should behave like a missing one.
 const optional = z.string().optional().transform((v) => v?.trim() || undefined);
 
+const list = (fallback: string) =>
+  z
+    .string()
+    .default(fallback)
+    .transform((v) => v.split(',').map((s) => s.trim()).filter(Boolean));
+
 const schema = z.object({
   PORT: z.coerce.number().default(3000),
   DATABASE_URL: z.string().min(1),
@@ -19,12 +25,14 @@ const schema = z.object({
   GOOGLE_SHEET_TAB: optional,
   GOOGLE_SERVICE_ACCOUNT_JSON: z.string().min(1),
 
-  GEMINI_API_KEY: z.string().min(1),
-  // Tried left to right. Each model has its own free quota, so a 429 on one moves to the next.
-  GEMINI_MODELS: z
-    .string()
-    .default('gemini-3.8-flash,gemini-3.5-flash-lite')
-    .transform((v) => v.split(',').map((s) => s.trim()).filter(Boolean)),
+  // At least one of the three keys is needed. Models are tried top to bottom, left to right.
+  GEMINI_API_KEY: optional,
+  GEMINI_MODELS: list('gemini-3.8-flash,gemini-3.5-flash-lite'),
+  GROQ_API_KEY: optional,
+  GROQ_MODELS: list('openai/gpt-oss-120b,openai/gpt-oss-20b'),
+  OPENROUTER_API_KEY: optional,
+  // openrouter/free picks any free model that supports what the request needs.
+  OPENROUTER_MODELS: list('z-ai/glm-5.3:free,openrouter/free'),
   GITHUB_API_TOKEN: optional,
 
   RUN_TOKEN: z.string().min(16),
@@ -35,6 +43,9 @@ const schema = z.object({
 
   // Only for tests and local fixtures. Never set this on a public deployment.
   ALLOW_PRIVATE_HOSTS: flag,
+}).refine((c) => c.GEMINI_API_KEY || c.GROQ_API_KEY || c.OPENROUTER_API_KEY, {
+  path: ['GEMINI_API_KEY'],
+  message: 'set at least one of GEMINI_API_KEY, GROQ_API_KEY, OPENROUTER_API_KEY',
 });
 
 export type Config = z.output<typeof schema>;

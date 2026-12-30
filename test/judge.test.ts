@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Answer } from '../src/judge/answer.js';
-import { GeminiJudge, QuotaError } from '../src/judge/gemini.js';
+import { FallbackJudge, QuotaError } from '../src/judge/judge.js';
+import { geminiModel, groqModel, openRouterModel } from '../src/judge/models.js';
 import { ground } from '../src/judge/ground.js';
 import type { Signal } from '../src/types.js';
 
@@ -78,29 +79,40 @@ describe('ground', () => {
   });
 });
 
-describe('GeminiJudge', () => {
+describe('FallbackJudge', () => {
   const company = { id: 1, key: 'acme.com', name: 'Acme', website: 'https://acme.com/' };
-  const reply = (text: string) => Response.json({ candidates: [{ content: { parts: [{ text }] } }] });
-  const good = () => reply(JSON.stringify(answer()));
-  const judgeWith = (replies: (() => Response)[], urls: string[] = []) =>
-    new GeminiJudge('key', ['model-a', 'model-b'], async (url) => {
-      urls.push(url);
-      return replies.shift()!();
-    }, 0);
+  const text = JSON.stringify(answer());
+  const gemini = (t = text) => Response.json({ candidates: [{ content: { parts: [{ text: t }] } }] });
+  const chat = () => Response.json({ choices: [{ message: { content: text } }] });
   const tooMany = () => new Response('{}', { status: 429 });
+  const broken = () => new Response('{}', { status: 500 });
 
-  it('moves to the next model on a rate limit', async () => {
-    const urls: string[] = [];
-    const v = await judgeWith([tooMany, good], urls).judge(company, signals);
-    expect(v.model).toBe('model-b');
-    expect(urls.join()).not.toContain('key=');
+  /** Gemini, then Groq, then OpenRouter, answering with `replies` in order. */
+  const judgeWith = (replies: (() => Response)[], calls: { url: string; init: any }[] = []) => {
+    const request = async (url: string, init?: RequestInit) => {
+      calls.push({ url, init });
+      return replies.shift()!();
+    };
+    return new FallbackJudge([geminiModel('k1', 'g', request), groqModel('k2', 'q', request), openRouterModel('k3', 'o:free', request)], 0);
+  };
+
+  it('moves across providers when they are rate limited', async () => {
+    const calls: { url: string; init: any }[] = [];
+    // OpenRouter reports an upstream limit inside a 200 answer.
+    const hidden = () => Response.json({ error: { code: 429, message: 'upstream' } });
+    expect((await judgeWith([tooMany, chat]).judge(company, signals)).model).toBe('groq/q');
+    expect((await judgeWith([tooMany, tooMany, chat], calls).judge(company, signals)).model).toBe('openrouter/o:free');
+    expect(calls.map((c) => new URL(c.url).host)).toEqual(['generativelanguage.googleapis.com', 'api.groq.com', 'openrouter.ai']);
+    expect(calls[1]!.init.headers.authorization).toBe('Bearer k2');
+    expect(JSON.parse(calls[2]!.init.body)).toMatchObject({ model: 'o:free', provider: { require_parameters: true } });
+    await expect(judgeWith([tooMany, tooMany, hidden]).judge(company, signals)).rejects.toBeInstanceOf(QuotaError);
   });
   it('retries a malformed answer', async () => {
-    expect((await judgeWith([() => reply('{oops'), good]).judge(company, signals)).model).toBe('model-a');
+    expect((await judgeWith([() => gemini('{oops'), () => gemini()]).judge(company, signals)).model).toBe('gemini/g');
   });
-  it('reports used up quota separately from other failures', async () => {
-    await expect(judgeWith([tooMany, tooMany]).judge(company, signals)).rejects.toBeInstanceOf(QuotaError);
-    const broken = () => new Response('{}', { status: 500 });
-    await expect(judgeWith([broken, broken, broken, broken]).judge(company, signals)).rejects.not.toBeInstanceOf(QuotaError);
+  it('does not call it a quota problem when something else is broken', async () => {
+    const all = judgeWith([broken, broken, tooMany, broken, broken]).judge(company, signals);
+    await expect(all).rejects.toThrow('every LLM failed');
+    await expect(all).rejects.not.toBeInstanceOf(QuotaError);
   });
 });

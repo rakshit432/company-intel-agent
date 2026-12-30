@@ -36,10 +36,11 @@ const object = (properties: Record<string, object>) => ({
   type: 'object',
   properties,
   required: Object.keys(properties),
+  additionalProperties: false,
 });
 
 /**
- * The same shape as JSON Schema, for Gemini. It fills keys in this order, so the scores and
+ * The same shape as JSON Schema, for the models. They fill keys in this order, so the scores and
  * evidence come before the call: the model argues first and decides second.
  */
 export const jsonSchema = object({

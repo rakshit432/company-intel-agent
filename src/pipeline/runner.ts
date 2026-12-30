@@ -1,5 +1,5 @@
 import type { RunCounts, Store, Trigger } from '../db/store.js';
-import { QuotaError, type Judge } from '../judge/gemini.js';
+import { QuotaError, type Judge } from '../judge/judge.js';
 import type { CompanySheet } from '../sheets/client.js';
 import { diffRows, type SheetRow } from '../sheets/columns.js';
 import type { Collector } from '../signals/collect.js';

@@ -2,7 +2,8 @@ import cron from 'node-cron';
 import { loadConfig } from './config.js';
 import { createPool, migrate } from './db/pool.js';
 import { Store, type Trigger } from './db/store.js';
-import { GeminiJudge } from './judge/gemini.js';
+import { FallbackJudge } from './judge/judge.js';
+import { modelsFromConfig } from './judge/models.js';
 import { UrlGuard } from './net.js';
 import { Runner } from './pipeline/runner.js';
 import { createApp } from './server.js';
@@ -21,7 +22,7 @@ async function main() {
     store,
     GoogleCompanySheet.fromConfig(config),
     new SignalCollector(reader, config.GITHUB_API_TOKEN),
-    new GeminiJudge(config.GEMINI_API_KEY, config.GEMINI_MODELS),
+    new FallbackJudge(modelsFromConfig(config)),
     {
       maxPerRun: config.MAX_COMPANIES_PER_RUN,
       refreshDays: config.REFRESH_DAYS,

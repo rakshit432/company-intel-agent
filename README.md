@@ -2,7 +2,7 @@
 
 Add a company to a Google Sheet. The agent reads its public footprint, decides whether it is a likely customer for LH2 AI Labs, and writes the verdict back next to it, with the quotes that support it.
 
-- App: _add after deploying_
+- App: https://company-intel-agent-pxot.onrender.com (free hosting, so the first load after a quiet spell takes about a minute)
 - Sheet: https://docs.google.com/spreadsheets/d/1NTSylG5U_65XpyfGvrKDPQ92k2vWGY-sRIILdNf98SM/edit
 
 ## What "fit" means
